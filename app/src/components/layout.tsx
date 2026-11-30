@@ -15,14 +15,20 @@ import { T } from './text';
 
 /** Wide compositions start here. Narrower windows keep the phone column. */
 export const WIDE_MIN = 840;
+/**
+ * Today stays one column until both the next-dish card and the path fit.
+ * Just above WIDE_MIN the path column would squeeze the card.
+ */
+export const TODAY_SPLIT_MIN = 1040;
 /** Desktop frame. Phone windows ignore it and use the full width. */
 export const FRAME_MAX = 1120;
 
-export function useFrame(): { wide: boolean; frame: ViewStyle } {
+export function useFrame(): { wide: boolean; width: number; frame: ViewStyle } {
   const { width } = useWindowDimensions();
   const wide = width >= WIDE_MIN;
   return {
     wide,
+    width,
     frame: wide
       ? { width: '100%', maxWidth: FRAME_MAX, alignSelf: 'center' }
       : { width: '100%', alignSelf: 'center' },

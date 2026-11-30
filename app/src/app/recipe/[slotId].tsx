@@ -154,7 +154,7 @@ function Ingredients({ recipe, columns = false }: { recipe: Recipe; columns?: bo
     <View style={styles.sec}>
       <SectionHead title="Ingredients" aside={`${recipe.ingredients.length} ${recipe.ingredients.length === 1 ? 'item' : 'items'}`} />
       {rows.map((row, rowIndex) => (
-        <View key={row.map((ing) => ing.name).join('|') || rowIndex} style={columns ? styles.ingRow : undefined}>
+        <View key={`row-${rowIndex}`} style={columns ? styles.ingRow : undefined}>
           {row.map((ing, i) => (
             <View key={`${ing.name}-${i}`} style={[styles.ing, columns && styles.ingCell]}>
               <T variant="bodySemi" style={styles.amount}>

@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { DishPhoto, PlanSlot, PlanSummary } from '../../api';
 import { DishPhotoFill } from '../../components/dish-photo';
 import { Icon } from '../../components/icon';
-import { gutter, useFrame } from '../../components/layout';
+import { gutter, TODAY_SPLIT_MIN, useFrame } from '../../components/layout';
 import { PathList } from '../../components/path';
 import { EmptyState, ErrorState, LoadingState } from '../../components/states';
 import { T } from '../../components/text';
@@ -100,7 +100,8 @@ export default function Today() {
 }
 
 function PlanBody({ plan, summary, onOpen, onCookAnything }: { plan: PlanSlot[]; summary: PlanSummary; onOpen: (s: PlanSlot) => void; onCookAnything: () => void }) {
-  const { wide } = useFrame();
+  const { width } = useFrame();
+  const split = width >= TODAY_SPLIT_MIN;
   const current = plan.find((s) => s.status === 'current') ?? null;
   const dishPhotos = useDishPhotos(current ? [current.dish_name] : []);
   const onPhotoOutage = useErrorAction(dishPhotos.retry);
@@ -119,14 +120,14 @@ function PlanBody({ plan, summary, onOpen, onCookAnything }: { plan: PlanSlot[];
 
       {dishPhotos.outage ? <ErrorState compact error={dishPhotos.outage} onAction={onPhotoOutage} /> : null}
 
-      {current ? <NextUp wide={wide} slot={current} total={summary.total_slots} photo={photo} onOpen={() => onOpen(current)} /> : <PathDone summary={summary} />}
+      {current ? <NextUp wide={split} slot={current} total={summary.total_slots} photo={photo} onOpen={() => onOpen(current)} /> : <PathDone summary={summary} />}
 
       <CookAnythingCard onOpen={onCookAnything} />
     </>
   );
   const trail = (
     <>
-      <View style={[gutter, styles.pathHead, wide && styles.pathHeadWide]}>
+      <View style={[gutter, styles.pathHead, split && styles.pathHeadWide]}>
         <T variant="h2" accessibilityRole="header">
           Weeknight basics
         </T>
@@ -145,7 +146,7 @@ function PlanBody({ plan, summary, onOpen, onCookAnything }: { plan: PlanSlot[];
       ) : null}
     </>
   );
-  if (!wide) {
+  if (!split) {
     return (
       <>
         {lead}
@@ -253,7 +254,7 @@ const styles = StyleSheet.create({
   schedule: { marginTop: space.s3 },
   wideRow: { flexDirection: 'row', alignItems: 'flex-start' },
   wideLead: { flex: 1, minWidth: 0 },
-  wideTrail: { width: 460, flexGrow: 0, flexShrink: 0 },
+  wideTrail: { width: 460, maxWidth: '42%', minWidth: 280, flexGrow: 0, flexShrink: 1 },
   next: {
     marginTop: space.s5,
     marginHorizontal: space.gutter,
