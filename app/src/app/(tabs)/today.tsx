@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { DishPhoto, PlanSlot, PlanSummary } from '../../api';
 import { DishPhotoFill } from '../../components/dish-photo';
 import { Icon } from '../../components/icon';
-import { gutter, pageColumn } from '../../components/layout';
+import { gutter, TODAY_SPLIT_MIN, useFrame } from '../../components/layout';
 import { PathList } from '../../components/path';
 import { EmptyState, ErrorState, LoadingState } from '../../components/states';
 import { T } from '../../components/text';
@@ -52,6 +52,7 @@ export default function Today() {
   );
 
   const onError = useErrorAction(reload);
+  const { frame } = useFrame();
   const open = (slot: PlanSlot) => router.push({ pathname: '/recipe/[slotId]', params: { slotId: String(slot.slot_id) } });
 
   const now = new Date();
@@ -60,7 +61,7 @@ export default function Today() {
     <SafeAreaView edges={['top']} style={styles.fill}>
       <ScrollView
         style={styles.fill}
-        contentContainerStyle={[pageColumn, styles.scroll]}
+        contentContainerStyle={[frame, styles.scroll]}
         refreshControl={<RefreshControl refreshing={data.status === 'loading' && data.data !== null} onRefresh={reload} tintColor={color.tomato} />}
       >
         <View style={[gutter, styles.head]}>
@@ -99,6 +100,8 @@ export default function Today() {
 }
 
 function PlanBody({ plan, summary, onOpen, onCookAnything }: { plan: PlanSlot[]; summary: PlanSummary; onOpen: (s: PlanSlot) => void; onCookAnything: () => void }) {
+  const { width } = useFrame();
+  const split = width >= TODAY_SPLIT_MIN;
   const current = plan.find((s) => s.status === 'current') ?? null;
   const dishPhotos = useDishPhotos(current ? [current.dish_name] : []);
   const onPhotoOutage = useErrorAction(dishPhotos.retry);
@@ -106,7 +109,7 @@ function PlanBody({ plan, summary, onOpen, onCookAnything }: { plan: PlanSlot[];
     return <EmptyState title="No path yet" body="The path’s dishes haven’t been set up on the server. Ask the team to run the migrations." />;
   }
   const photo = current ? (dishPhotos.photos[normalizeDishName(current.dish_name)] ?? null) : null;
-  return (
+  const lead = (
     <>
       <View style={[styles.rule, gutter]}>
         <View style={styles.ruleLine} />
@@ -117,11 +120,14 @@ function PlanBody({ plan, summary, onOpen, onCookAnything }: { plan: PlanSlot[];
 
       {dishPhotos.outage ? <ErrorState compact error={dishPhotos.outage} onAction={onPhotoOutage} /> : null}
 
-      {current ? <NextUp slot={current} total={summary.total_slots} photo={photo} onOpen={() => onOpen(current)} /> : <PathDone summary={summary} />}
+      {current ? <NextUp wide={split} slot={current} total={summary.total_slots} photo={photo} onOpen={() => onOpen(current)} /> : <PathDone summary={summary} />}
 
       <CookAnythingCard onOpen={onCookAnything} />
-
-      <View style={[gutter, styles.pathHead]}>
+    </>
+  );
+  const trail = (
+    <>
+      <View style={[gutter, styles.pathHead, split && styles.pathHeadWide]}>
         <T variant="h2" accessibilityRole="header">
           Weeknight basics
         </T>
@@ -139,6 +145,20 @@ function PlanBody({ plan, summary, onOpen, onCookAnything }: { plan: PlanSlot[];
         </T>
       ) : null}
     </>
+  );
+  if (!split) {
+    return (
+      <>
+        {lead}
+        {trail}
+      </>
+    );
+  }
+  return (
+    <View style={styles.wideRow}>
+      <View style={styles.wideLead}>{lead}</View>
+      <View style={styles.wideTrail}>{trail}</View>
+    </View>
   );
 }
 
@@ -175,15 +195,15 @@ function scheduleLine(s: PlanSummary): string {
   return `Suggested pace: ${n} ${n === 1 ? 'session' : 'sessions'} a week, from your ${s.days_per_week} days × ${s.minutes_per_session} min.`;
 }
 
-function NextUp({ slot, total, photo, onOpen }: { slot: PlanSlot; total: number; photo: DishPhoto | null; onOpen: () => void }) {
+function NextUp({ wide, slot, total, photo, onOpen }: { wide?: boolean; slot: PlanSlot; total: number; photo: DishPhoto | null; onOpen: () => void }) {
   return (
     <Pressable
       onPress={onOpen}
       accessibilityRole="button"
       accessibilityLabel={`Up next: recipe ${slot.slot_order} of ${total}, ${slot.dish_name}. ${slot.technique_focus}, ${slot.xp_value} XP.`}
-      style={({ pressed }) => [styles.next, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [styles.next, wide && styles.nextWide, pressed && { opacity: 0.85 }]}
     >
-      <View style={styles.photo}>
+      <View style={[styles.photo, wide ? styles.photoWide : styles.photoPhone]}>
         <DishPhotoFill photo={photo} creditAt="top" creditStyle={styles.todayCredit} />
         <View style={styles.photoLabel}>
           <T variant="overline" color="ink">
@@ -232,6 +252,9 @@ const styles = StyleSheet.create({
   rule: { marginTop: space.s4 },
   ruleLine: { height: 1, backgroundColor: color.ink },
   schedule: { marginTop: space.s3 },
+  wideRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  wideLead: { flex: 1, minWidth: 0 },
+  wideTrail: { width: 460, maxWidth: '42%', minWidth: 280, flexGrow: 0, flexShrink: 1 },
   next: {
     marginTop: space.s5,
     marginHorizontal: space.gutter,
@@ -241,7 +264,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     overflow: 'hidden',
   },
-  photo: { height: 188, backgroundColor: color.paperDeep, justifyContent: 'flex-end' },
+  nextWide: { flexDirection: 'row', alignItems: 'stretch' },
+  photo: { backgroundColor: color.paperDeep, justifyContent: 'flex-end' },
+  photoPhone: { height: 188 },
+  photoWide: { width: '46%', minHeight: 240, alignSelf: 'stretch' },
   photoLabel: { alignSelf: 'flex-start', margin: space.s3, backgroundColor: color.paper, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.sm },
   todayCredit: { maxWidth: '45%' },
   meta: { flexDirection: 'row', alignItems: 'flex-end', gap: space.s3, paddingHorizontal: space.s4, paddingVertical: space.s4 },
@@ -266,6 +292,7 @@ const styles = StyleSheet.create({
   cookTitle: { marginTop: space.s2 },
   cookBody: { marginTop: space.s1 },
   pathHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: space.s8, marginBottom: space.s2, gap: space.s3 },
+  pathHeadWide: { marginTop: space.s5 },
   pathMeta: { flexShrink: 1, textAlign: 'right' },
   xpStrong: { fontFamily: font.bodyBold, color: color.ink },
   pace: { textAlign: 'center', marginTop: space.s3 },

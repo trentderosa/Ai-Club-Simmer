@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { Button, IconButton } from '../../components/button';
-import { gutter, Rule, Screen, TopBar } from '../../components/layout';
+import { FrameFooter, gutter, Rule, Screen, Split, TopBar, useFrame } from '../../components/layout';
 import { PotIllustration } from '../../components/pot';
 import { Seal } from '../../components/seal';
 import { EmptyState } from '../../components/states';
@@ -48,10 +48,13 @@ function Result({ outcome, onHome, onCookAgain }: { outcome: CheckInOutcome; onH
   const name = session?.firstName;
   const next = planAfter?.find((s) => s.status === 'current' && s.slot_order > slot.slot_order) ?? null;
   const badges = response.badges.status === 'ok' ? response.badges.earned : [];
+  const { wide } = useFrame();
 
   return (
-    <Screen footer={<Button label="Back to my path" kind="ink" onPress={onHome} style={{ flex: 1 }} />}>
+    <Screen footer={<FrameFooter><Button label="Back to my path" kind="ink" onPress={onHome} style={wide ? undefined : { flex: 1 }} /></FrameFooter>}>
       <TopBar right={<IconButton icon="x" label="Close" onPress={onHome} />} />
+      <Split>
+      <View>
       <View style={{ alignItems: 'center', marginTop: -8 }}>
         <PotIllustration />
         <T variant="overline" style={{ marginTop: 6 }}>
@@ -122,7 +125,9 @@ function Result({ outcome, onHome, onCookAgain }: { outcome: CheckInOutcome; onH
             : 'Reveal a step and you’ll still finish, but the mastery seal needs zero reveals.'}
         </T>
       ) : null}
+      </View>
 
+      <View>
       <View style={[gutter, { marginTop: 18 }]}>
         {badges.length === 0 ? <Rule strong style={{ marginBottom: 18 }} /> : null}
         <T variant="overline" color="ink3">
@@ -163,6 +168,8 @@ function Result({ outcome, onHome, onCookAgain }: { outcome: CheckInOutcome; onH
           </View>
         </View>
       ) : null}
+      </View>
+      </Split>
     </Screen>
   );
 }

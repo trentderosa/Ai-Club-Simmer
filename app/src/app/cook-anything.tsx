@@ -9,7 +9,7 @@ import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { isApiError } from '../api';
 import { Button, IconButton } from '../components/button';
 import { Field } from '../components/choice';
-import { gutter, Screen, TopBar } from '../components/layout';
+import { FrameFooter, gutter, Screen, Split, TopBar, useFrame } from '../components/layout';
 import { ErrorState, LoadingState } from '../components/states';
 import { T } from '../components/text';
 import { COOK_ANYTHING_MAX_DISH_LENGTH, clientDishError } from '../domain/dish-name';
@@ -29,6 +29,7 @@ export default function CookAnything() {
   const onError = useErrorAction(retry);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/today'));
 
+  const { wide } = useFrame();
   const validation = clientDishError(dish);
 
   async function submit() {
@@ -74,15 +75,18 @@ export default function CookAnything() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen footer={<Button label="Get a recipe" onPress={() => void submit()} disabled={!!validation} style={{ flex: 1 }} />}>
+      <Screen footer={<FrameFooter><Button label="Get a recipe" onPress={() => void submit()} disabled={!!validation} style={wide ? undefined : { flex: 1 }} /></FrameFooter>}>
         <TopBar left={<IconButton icon="back" label="Back" onPress={back} />} title="Cook anything" />
+        <Split>
         <View style={[gutter, { marginTop: 6 }]}>
           <T variant="h1" accessibilityRole="header">
             What do you want to cook?
           </T>
-          <T variant="small" style={{ marginTop: 8 }}>
+          <T variant="small" style={{ marginTop: 8, maxWidth: 460 }}>
             Type a dish. Your coach will write a recipe for your kitchen. Repeat dishes reuse the first recipe, so the XP stays the same.
           </T>
+        </View>
+        <View style={[gutter, { marginTop: 6 }]}>
           <Field
             label="Dish"
             value={dish}
@@ -107,6 +111,7 @@ export default function CookAnything() {
             </View>
           ) : null}
         </View>
+        </Split>
       </Screen>
     </KeyboardAvoidingView>
   );

@@ -8,7 +8,7 @@ import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
 import { Button } from '../components/button';
 import { Field } from '../components/choice';
-import { gutter, Rule, Screen } from '../components/layout';
+import { FrameFooter, gutter, Rule, Screen, Split, useFrame } from '../components/layout';
 import { T } from '../components/text';
 import { errorCopy } from '../domain/error-messages';
 import { useSession } from '../state/session';
@@ -26,6 +26,7 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'error' | 'info'; text: string } | null>(null);
 
+  const { wide } = useFrame();
   const emailOk = /.+@.+\..+/.test(email.trim());
   const canSubmit = emailOk && password.length >= 6 && (mode === 'sign_in' || firstName.trim().length > 0);
 
@@ -55,16 +56,19 @@ export default function SignIn() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen
         footer={
-          <Button
-            label={mode === 'sign_up' ? 'Create account' : 'Sign in'}
-            kind="ink"
-            onPress={() => void submit()}
-            disabled={!canSubmit}
-            loading={busy}
-            style={{ flex: 1 }}
-          />
+          <FrameFooter>
+            <Button
+              label={mode === 'sign_up' ? 'Create account' : 'Sign in'}
+              kind="ink"
+              onPress={() => void submit()}
+              disabled={!canSubmit}
+              loading={busy}
+              style={wide ? undefined : { flex: 1 }}
+            />
+          </FrameFooter>
         }
       >
+        <Split>
         <View style={[gutter, styles.head]}>
           <T variant="overline">Simmer · Weeknight basics</T>
           <T variant="display" style={styles.title} accessibilityRole="header">
@@ -74,12 +78,13 @@ export default function SignIn() {
             </T>{' '}
             at a time.
           </T>
-          <T variant="small" style={{ marginTop: 12 }}>
+          <T variant="small" style={styles.lede}>
             A short path of real weeknight dishes. Each one teaches a technique, and your coach rewrites the next recipe from how the last one went.
           </T>
         </View>
 
-        <Rule strong style={styles.rule} />
+        <View style={wide ? styles.formCol : undefined}>
+        {wide ? null : <Rule strong style={styles.rule} />}
 
         <View style={gutter}>
           <T variant="h3">{mode === 'sign_up' ? 'Make an account' : 'Welcome back'}</T>
@@ -120,6 +125,8 @@ export default function SignIn() {
             </T>
           ) : null}
         </View>
+        </View>
+        </Split>
       </Screen>
     </KeyboardAvoidingView>
   );
@@ -129,6 +136,8 @@ const styles = StyleSheet.create({
   head: { paddingTop: space.s10 },
   title: { marginTop: 10 },
   ital: { fontFamily: font.displayItalic },
+  lede: { marginTop: 12, maxWidth: 460 },
+  formCol: { paddingTop: space.s10 },
   rule: { marginHorizontal: space.gutter, marginTop: 28, marginBottom: 22 },
   message: { marginTop: 14 },
   mock: { marginTop: 8, textAlign: 'center' },

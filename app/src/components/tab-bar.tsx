@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { color, radius, space } from '../theme/tokens';
 import { Icon, type IconName } from './icon';
-import { pageColumn } from './layout';
+import { useFrame } from './layout';
 import { T } from './text';
 
 const ICONS: Record<string, IconName> = {
@@ -31,9 +31,10 @@ export interface AppTabBarProps {
 }
 
 export function AppTabBar({ state, descriptors, emitter, navigateToTab, insets }: AppTabBarProps) {
+  const { frame } = useFrame();
   return (
     <View accessibilityRole="tablist" style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.s2) }]}>
-      <View style={styles.row}>
+      <View style={[styles.row, frame]}>
         {state.routes.map((route, index) => {
           const focused = state.index === index;
           const { options } = descriptors[route.key];
@@ -73,7 +74,7 @@ const styles = StyleSheet.create({
     borderTopColor: color.rule,
     paddingTop: space.s2,
   },
-  row: { ...pageColumn, flexDirection: 'row', alignItems: 'stretch' },
+  row: { flexDirection: 'row', alignItems: 'stretch' },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 48, paddingVertical: space.s1, paddingHorizontal: space.s2 },
   pressed: { opacity: 0.72 },
   iconWrap: { minWidth: 56, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.s3 },

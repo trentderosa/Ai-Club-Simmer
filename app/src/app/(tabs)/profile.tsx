@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Badge, PlanSummary, Profile } from '../../api';
 import { Button } from '../../components/button';
-import { gutter, pageColumn, SectionHead } from '../../components/layout';
+import { gutter, SectionHead, useFrame } from '../../components/layout';
 import { Seal } from '../../components/seal';
 import { EmptyState, ErrorState, LoadingState } from '../../components/states';
 import { T } from '../../components/text';
@@ -57,13 +57,14 @@ export default function ProfileScreen() {
   );
 
   const onError = useErrorAction(reload);
+  const { frame } = useFrame();
   const firstName = session?.firstName ?? null;
 
   return (
     <SafeAreaView edges={['top']} style={styles.fill}>
       <ScrollView
         style={styles.fill}
-        contentContainerStyle={[pageColumn, styles.scroll]}
+        contentContainerStyle={[frame, styles.scroll]}
         refreshControl={<RefreshControl refreshing={data.status === 'loading' && data.data !== null} onRefresh={reload} tintColor={color.tomato} />}
       >
         {data.data ? (
@@ -103,6 +104,7 @@ function ProfileBody({
   onSignOut: () => void;
   mockLabel: string | null;
 }) {
+  const { wide } = useFrame();
   const subtitle = profile ? profileSubtitle(profile) : null;
   const counts = badgeCounts(badges);
   const name = firstName ?? 'You';
@@ -147,19 +149,16 @@ function ProfileBody({
       </View>
       {badges.length === 0 ? (
         <EmptyState compact title="No badges yet" body="Cook a recipe and finish the check-in to earn the first one." />
+      ) : wide ? (
+        <View style={[styles.shelf, styles.shelfWrap]}>
+          {badges.map((badge) => (
+            <BadgeItem key={badge.code} badge={badge} />
+          ))}
+        </View>
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
           {badges.map((badge) => (
-            <View
-              key={badge.code}
-              style={styles.shelfItem}
-              accessibilityLabel={`${badge.name}. ${badge.earned ? 'Earned' : 'Not earned yet'}. ${badge.description}`}
-            >
-              <Seal label={badgeSealLabel(badge)} kind={badge.kind} size={64} earned={badge.earned} />
-              <T style={[styles.shelfName, !badge.earned && styles.shelfNameLocked]} numberOfLines={2}>
-                {badge.name}
-              </T>
-            </View>
+            <BadgeItem key={badge.code} badge={badge} />
           ))}
         </ScrollView>
       )}
@@ -196,7 +195,19 @@ function ProfileBody({
   );
 }
 
+function BadgeItem({ badge }: { badge: Badge }) {
+  return (
+    <View style={styles.shelfItem} accessibilityLabel={`${badge.name}. ${badge.earned ? 'Earned' : 'Not earned yet'}. ${badge.description}`}>
+      <Seal label={badgeSealLabel(badge)} kind={badge.kind} size={64} earned={badge.earned} />
+      <T style={[styles.shelfName, !badge.earned && styles.shelfNameLocked]} numberOfLines={2}>
+        {badge.name}
+      </T>
+    </View>
+  );
+}
+
 function Answers({ profile }: { profile: Profile }) {
+  const { wide } = useFrame();
   const goals = parseGoals(profile.goals);
   const rows: { label: string; value: string }[] = [];
   const exp = experienceTitle(profile.experience_level);
@@ -223,14 +234,19 @@ function Answers({ profile }: { profile: Profile }) {
     );
   }
 
+  const columns = wide && rows.length > 1 ? [rows.slice(0, Math.ceil(rows.length / 2)), rows.slice(Math.ceil(rows.length / 2))] : [rows];
   return (
-    <View>
-      {rows.map((row, i) => (
-        <View key={row.label} style={[styles.answer, i === 0 && styles.answerFirst]}>
-          <T variant="caption" style={styles.answerLabel}>
-            {row.label}
-          </T>
-          <T style={styles.answerValue}>{row.value}</T>
+    <View style={wide && rows.length > 1 ? styles.answerCols : undefined}>
+      {columns.map((column) => (
+        <View key={column[0]?.label ?? 'answers'} style={wide && rows.length > 1 ? styles.answerCol : undefined}>
+          {column.map((row, i) => (
+            <View key={row.label} style={[styles.answer, i === 0 && styles.answerFirst]}>
+              <T variant="caption" style={styles.answerLabel}>
+                {row.label}
+              </T>
+              <T style={styles.answerValue}>{row.value}</T>
+            </View>
+          ))}
         </View>
       ))}
     </View>
@@ -249,6 +265,9 @@ const styles = StyleSheet.create({
   statValue: { fontFamily: font.display, fontSize: 28, lineHeight: 32, color: color.ink, fontVariant: ['tabular-nums'], textAlign: 'center' },
   section: { marginTop: space.s8 },
   shelf: { paddingHorizontal: space.gutter, paddingTop: space.s4, paddingBottom: space.s2, gap: space.s4 },
+  shelfWrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  answerCols: { flexDirection: 'row', alignItems: 'flex-start', gap: space.s6 },
+  answerCol: { flex: 1, minWidth: 0 },
   shelfItem: { width: 96, alignItems: 'center' },
   shelfName: { marginTop: space.s2, minHeight: 34, fontFamily: font.body, fontSize: 13, lineHeight: 17, color: color.ink2, textAlign: 'center' },
   shelfNameLocked: { color: color.lockedText },
