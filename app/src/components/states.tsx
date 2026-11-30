@@ -84,6 +84,6 @@ const styles = StyleSheet.create({
   compact: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: 0, paddingVertical: space.s6 },
   title: { marginTop: space.s4, textAlign: 'center' },
   body: { marginTop: space.s2, textAlign: 'center', maxWidth: 320 },
-  btn: { marginTop: space.s6, alignSelf: 'stretch' },
+  btn: { marginTop: space.s6, alignSelf: 'center', width: '100%', maxWidth: 420 },
   btnQuiet: { marginTop: space.s2, alignSelf: 'stretch' },
 });

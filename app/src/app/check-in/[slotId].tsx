@@ -16,7 +16,7 @@ import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import type { PlanSlot, PlanSummary, Rating } from '../../api';
 import { Button, IconButton } from '../../components/button';
 import { Field, Segmented, type SegmentOption } from '../../components/choice';
-import { gutter, Screen, TopBar } from '../../components/layout';
+import { FrameFooter, gutter, Screen, Split, TopBar, useFrame } from '../../components/layout';
 import { ErrorState, LoadingState } from '../../components/states';
 import { T } from '../../components/text';
 import {
@@ -68,6 +68,7 @@ export default function CheckIn() {
 }
 
 function CheckInForm({ slot, onBack, onDone }: { slot: PlanSlot; onBack: () => void; onDone: () => void }) {
+  const { wide } = useFrame();
   const { backend, requireSession, signOut } = useSession();
   const cache = useFlowCache();
   const [rating, setRating] = useState<Rating | null>(null);
@@ -174,8 +175,9 @@ function CheckInForm({ slot, onBack, onDone }: { slot: PlanSlot; onBack: () => v
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen footer={<Button label="Save check-in" onPress={() => void submit()} disabled={!rating} loading={saving} style={{ flex: 1 }} />}>
+      <Screen footer={<FrameFooter><Button label="Save check-in" onPress={() => void submit()} disabled={!rating} loading={saving} style={wide ? undefined : { flex: 1 }} /></FrameFooter>}>
         <TopBar left={<IconButton icon="back" label="Back to cook mode" onPress={onBack} />} title="Check-in" />
+        <Split>
         <View style={[gutter, styles.form]}>
           <T variant="h1" accessibilityRole="header">
             How did the {slot.dish_name.toLowerCase()} go?
@@ -188,6 +190,8 @@ function CheckInForm({ slot, onBack, onDone }: { slot: PlanSlot; onBack: () => v
               Mastery challenge · {revealedLabel(mastery)}
             </T>
           ) : null}
+        </View>
+        <View style={[gutter, styles.form]}>
           <Segmented options={RATINGS} value={rating} onChange={setRating} />
           <Field label="What went well?" hint="Optional" value={wentWell} onChangeText={setWentWell} multiline maxLength={MAX} placeholder="The rice came out fluffy" />
           <Counter text={wentWell} />
@@ -209,6 +213,7 @@ function CheckInForm({ slot, onBack, onDone }: { slot: PlanSlot; onBack: () => v
             </View>
           ) : null}
         </View>
+        </Split>
       </Screen>
     </KeyboardAvoidingView>
   );

@@ -11,7 +11,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Recipe, Video, Videos } from '../../api';
 import { Button, IconButton } from '../../components/button';
 import { DishPhotoFill } from '../../components/dish-photo';
-import { pageColumn, SectionHead } from '../../components/layout';
+import { SectionHead, useFrame } from '../../components/layout';
 import { ErrorState, LoadingState } from '../../components/states';
 import { T } from '../../components/text';
 import { VideoRow } from '../../components/video';
@@ -30,13 +30,14 @@ export default function RecipeScreen() {
   const insets = useSafeAreaInsets();
   const { backend } = useSession();
   const data = useSlotRecipe(slotId);
+  const { wide, frame } = useFrame();
   const onError = useErrorAction(data.reload);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/today'));
 
   if (data.status !== 'ready') {
     return (
       <SafeAreaView style={styles.fill}>
-        <View style={[styles.fill, pageColumn]}>
+        <View style={[styles.fill, frame]}>
           <View style={styles.bar}>
             <IconButton icon="back" label="Back" onPress={back} />
           </View>
@@ -56,11 +57,12 @@ export default function RecipeScreen() {
 
   const { slot, recipe: res } = data.data;
   const { recipe, videos, photo, dish_videos: dishVideos } = res;
+  const hasMedia = dishVideos.length > 0 || Object.keys(videos).length > 0;
 
   return (
     <View style={styles.fill}>
-      <ScrollView contentContainerStyle={[pageColumn, styles.scroll]}>
-        <View style={styles.hero}>
+      <ScrollView contentContainerStyle={[frame, styles.scroll]}>
+        <View style={[styles.hero, wide && styles.heroWide]}>
           <DishPhotoFill photo={photo} linkCredit />
           <View style={[styles.float, { top: insets.top + 4 }]}>
             <IconButton icon="back" label="Back" onPress={back} filled />
@@ -73,7 +75,7 @@ export default function RecipeScreen() {
             {recipe.title}
           </T>
           {slot.is_final ? (
-            <T variant="small" style={{ marginTop: 10 }}>
+            <T variant="small" style={styles.lede}>
               The last dish on the path. Cook it from memory: non-safety steps start hidden. Reveal a step and you’ll still finish, but the mastery seal needs zero reveals.
             </T>
           ) : null}
@@ -99,13 +101,27 @@ export default function RecipeScreen() {
           </View>
         ) : null}
 
-        <Ingredients recipe={recipe} />
-        <VideoSection recipe={recipe} videos={videos} placeholder={backend.label !== 'live'} />
-        <DishVideoSection videos={dishVideos} placeholder={backend.label !== 'live'} />
+        {wide && hasMedia ? (
+          <View style={styles.sectionRow}>
+            <View style={styles.sectionCol}>
+              <Ingredients recipe={recipe} />
+            </View>
+            <View style={styles.sectionCol}>
+              <VideoSection recipe={recipe} videos={videos} placeholder={backend.label !== 'live'} />
+              <DishVideoSection videos={dishVideos} placeholder={backend.label !== 'live'} />
+            </View>
+          </View>
+        ) : (
+          <>
+            <Ingredients recipe={recipe} columns={wide} />
+            <VideoSection recipe={recipe} videos={videos} placeholder={backend.label !== 'live'} />
+            <DishVideoSection videos={dishVideos} placeholder={backend.label !== 'live'} />
+          </>
+        )}
       </ScrollView>
 
       <View style={[styles.footerBar, { paddingBottom: Math.max(insets.bottom, space.s3) + space.s3 }]}>
-        <View style={[pageColumn, styles.footer]}>
+        <View style={[frame, styles.footer]}>
           <Button
             label={slot.status === 'done' ? 'Cook it again' : 'Start cooking'}
             onPress={() => router.push({ pathname: '/cook/[slotId]', params: { slotId: String(slotId) } })}
@@ -128,19 +144,26 @@ function Fact({ value, label, divider }: { value: string; label: string; divider
   );
 }
 
-function Ingredients({ recipe }: { recipe: Recipe }) {
+function Ingredients({ recipe, columns = false }: { recipe: Recipe; columns?: boolean }) {
   const [all, setAll] = useState(false);
   const items = all ? recipe.ingredients : recipe.ingredients.slice(0, INGREDIENTS_PREVIEW);
   const hidden = recipe.ingredients.length - items.length;
+  const rows: Recipe['ingredients'][] = [];
+  for (let i = 0; i < items.length; i += columns ? 2 : 1) rows.push(items.slice(i, i + (columns ? 2 : 1)));
   return (
     <View style={styles.sec}>
       <SectionHead title="Ingredients" aside={`${recipe.ingredients.length} ${recipe.ingredients.length === 1 ? 'item' : 'items'}`} />
-      {items.map((ing, i) => (
-        <View key={`${ing.name}-${i}`} style={styles.ing}>
-          <T variant="bodySemi" style={styles.amount}>
-            {ing.amount}
-          </T>
-          <T style={{ flex: 1 }}>{ing.name}</T>
+      {rows.map((row, rowIndex) => (
+        <View key={row.map((ing) => ing.name).join('|') || rowIndex} style={columns ? styles.ingRow : undefined}>
+          {row.map((ing, i) => (
+            <View key={`${ing.name}-${i}`} style={[styles.ing, columns && styles.ingCell]}>
+              <T variant="bodySemi" style={styles.amount}>
+                {ing.amount}
+              </T>
+              <T style={{ flex: 1 }}>{ing.name}</T>
+            </View>
+          ))}
+          {columns && row.length === 1 ? <View style={styles.ingCell} /> : null}
         </View>
       ))}
       {hidden > 0 ? (
@@ -189,16 +212,22 @@ const styles = StyleSheet.create({
   scroll: { paddingBottom: 128 },
   bar: { height: 56, justifyContent: 'center', paddingHorizontal: space.s3 },
   hero: { height: 280, backgroundColor: color.paperDeep, overflow: 'hidden' },
+  heroWide: { height: 380 },
   float: { position: 'absolute', left: space.s3 },
   titleBlock: { paddingTop: space.s5, paddingHorizontal: space.gutter },
   title: { marginTop: space.s2, fontSize: 34, lineHeight: 40 },
+  lede: { marginTop: 10, maxWidth: 680 },
   facts: { flexDirection: 'row', marginTop: space.s5, marginHorizontal: space.gutter, borderTopWidth: 1, borderTopColor: color.ink, borderBottomWidth: 1, borderBottomColor: color.rule },
   fact: { flex: 1, alignItems: 'center', paddingVertical: space.s3 },
   factDivider: { borderLeftWidth: 1, borderLeftColor: color.rule },
   factValue: { fontFamily: font.display, fontSize: 22, lineHeight: 28, textAlign: 'center', fontVariant: ['tabular-nums'] },
-  note: { marginTop: space.s5, marginHorizontal: space.gutter, paddingVertical: space.s4, paddingHorizontal: space.s4, backgroundColor: color.butterWash, borderRadius: radius.sm },
+  note: { marginTop: space.s5, marginHorizontal: space.gutter, paddingVertical: space.s4, paddingHorizontal: space.s4, backgroundColor: color.butterWash, borderRadius: radius.sm, maxWidth: 720 },
   noteText: { fontFamily: font.displayRegular, fontSize: 16, lineHeight: 23, marginTop: space.s1 },
   sec: { marginTop: space.s8, marginHorizontal: space.gutter },
+  sectionRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  sectionCol: { flex: 1, minWidth: 0 },
+  ingRow: { flexDirection: 'row', alignItems: 'stretch' },
+  ingCell: { flex: 1, minWidth: 0 },
   ing: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: space.s3, minHeight: 48, borderBottomWidth: 1, borderBottomColor: color.ruleSoft },
   amount: { width: 112, paddingRight: space.s3 },
   footerBar: { backgroundColor: color.paper, borderTopWidth: 1, borderTopColor: color.rule },

@@ -8,7 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Cuisine, DietaryNeed, MealType, Profile, ProfileInput } from '../api';
 import { Button, IconButton } from './button';
 import { Chip, Chips, OptionRow } from './choice';
-import { gutter, Screen } from './layout';
+import { FrameFooter, gutter, Screen, Split, useFrame } from './layout';
 import { T } from './text';
 import {
   BUDGET_OPTIONS,
@@ -99,6 +99,7 @@ export function OnboardingForm({ mode, initial, saving, error, onSave, onCancel,
     });
   }
 
+  const { wide } = useFrame();
   const next = () => (step === 5 ? submit() : setStep((step + 1) as OnboardingStep));
   const back = () => {
     if (step > 2) setStep((step - 1) as OnboardingStep);
@@ -109,14 +110,16 @@ export function OnboardingForm({ mode, initial, saving, error, onSave, onCancel,
   return (
     <Screen
       footer={
-        <Button
-          label={step === 5 ? (mode === 'edit' ? 'Save changes' : 'Build my path') : 'Continue'}
-          kind="ink"
-          onPress={next}
-          disabled={!canContinue}
-          loading={saving}
-          style={{ flex: 1 }}
-        />
+        <FrameFooter>
+          <Button
+            label={step === 5 ? (mode === 'edit' ? 'Save changes' : 'Build my path') : 'Continue'}
+            kind="ink"
+            onPress={next}
+            disabled={!canContinue}
+            loading={saving}
+            style={wide ? undefined : { flex: 1 }}
+          />
+        </FrameFooter>
       }
     >
       <View style={styles.top}>
@@ -132,8 +135,9 @@ export function OnboardingForm({ mode, initial, saving, error, onSave, onCancel,
       </View>
 
       {step === 2 ? (
-        <>
+        <Split>
           <Intro over="About you" title={['Let’s start where ', 'you', ' are.']} body="Everyone learns the same ten skills. This changes how we write them for you." />
+          <View>
           <Question title="How much have you cooked?">
             {EXPERIENCE_OPTIONS.map((o, i) => (
               <OptionRow key={o.value} first={i === 0} title={o.title} subtitle={o.subtitle} selected={experience === o.value} onPress={() => setExperience(o.value)} />
@@ -149,12 +153,14 @@ export function OnboardingForm({ mode, initial, saving, error, onSave, onCancel,
           <T variant="caption" style={[gutter, { marginTop: 24 }]}>
             Next: what you like to eat, your kitchen, then your week.
           </T>
-        </>
+          </View>
+        </Split>
       ) : null}
 
       {step === 3 ? (
-        <>
+        <Split>
           <Intro over="Your tastes" title={['What do you like to ', 'eat', '?']} body="We’ll pick dishes you’ll actually want to cook for each skill." />
+          <View>
           <Question title="Cuisines you like" aside="Pick any">
             <Chips>
               {CUISINE_OPTIONS.map((o) => (
@@ -176,12 +182,14 @@ export function OnboardingForm({ mode, initial, saving, error, onSave, onCancel,
               ))}
             </Chips>
           </Question>
-        </>
+          </View>
+        </Split>
       ) : null}
 
       {step === 4 ? (
-        <>
+        <Split>
           <Intro over="Your kitchen" title={['What are we ', 'working', ' with?']} body="Recipes only ask for tools you have, and stay inside your budget." />
+          <View>
           <Question title="What do you have?" aside="Pick all that apply">
             <Chips>
               {EQUIPMENT_OPTIONS.map((e) => (
@@ -199,12 +207,14 @@ export function OnboardingForm({ mode, initial, saving, error, onSave, onCancel,
               <OptionRow key={o.value} first={i === 0} title={o.title} subtitle={o.subtitle} selected={budget === o.value} onPress={() => setBudget(o.value)} />
             ))}
           </Question>
-        </>
+          </View>
+        </Split>
       ) : null}
 
       {step === 5 ? (
-        <>
+        <Split>
           <Intro over="Your week" title={['How often can you ', 'cook', '?']} body="We’ll suggest how many sessions a week fit, and roughly when you’ll reach the final roast chicken." />
+          <View>
           <Question title="Days a week" aside={`${days} ${days === 1 ? 'day' : 'days'}`}>
             <View style={styles.days}>
               {[1, 2, 3, 4, 5, 6, 7].map((d) => (
@@ -224,7 +234,8 @@ export function OnboardingForm({ mode, initial, saving, error, onSave, onCancel,
               {error}
             </T>
           ) : null}
-        </>
+          </View>
+        </Split>
       ) : null}
 
       {onSignOut ? <Button kind="quiet" label="Sign out" onPress={onSignOut} style={{ marginTop: 28 }} /> : null}

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { Button, IconButton } from '../../components/button';
-import { gutter, Rule, Screen, TopBar } from '../../components/layout';
+import { FrameFooter, gutter, Rule, Screen, Split, TopBar, useFrame } from '../../components/layout';
 import { PotIllustration } from '../../components/pot';
 import { EmptyState } from '../../components/states';
 import { T } from '../../components/text';
@@ -58,10 +58,13 @@ function Result({
   const gain = formatXpGain(xp);
   const name = session?.firstName;
   const title = recipe.recipe.title;
+  const { wide } = useFrame();
 
   return (
-    <Screen footer={<Button label="Back to my path" kind="ink" onPress={onHome} style={{ flex: 1 }} />}>
+    <Screen footer={<FrameFooter><Button label="Back to my path" kind="ink" onPress={onHome} style={wide ? undefined : { flex: 1 }} /></FrameFooter>}>
       <TopBar right={<IconButton icon="x" label="Close" onPress={onHome} />} />
+      <Split>
+      <View>
       <View style={{ alignItems: 'center', marginTop: -8 }}>
         <PotIllustration />
         <T variant="overline" style={{ marginTop: 6 }}>
@@ -103,7 +106,9 @@ function Result({
           </T>
         </View>
       )}
+      </View>
 
+      <View>
       <View style={[gutter, { marginTop: 18 }]}>
         <Rule strong style={{ marginBottom: 18 }} />
         <T variant="overline" color="ink3">
@@ -129,6 +134,8 @@ function Result({
           </View>
         </View>
       ) : null}
+      </View>
+      </Split>
     </Screen>
   );
 }

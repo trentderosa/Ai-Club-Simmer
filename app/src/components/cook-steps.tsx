@@ -18,7 +18,7 @@ import { createTimer, parseStepDurationSeconds, type TimerState } from '../domai
 import { useSession } from '../state/session';
 import { Button, IconButton } from './button';
 import { Icon } from './icon';
-import { pageColumn } from './layout';
+import { useFrame } from './layout';
 import { T } from './text';
 import { TimerCard } from './timer-card';
 import { VideoRow } from './video';
@@ -63,6 +63,9 @@ export function CookSteps({
   });
   const setTimer = useCallback((i: number, t: TimerState) => setTimers((prev) => ({ ...prev, [i]: t })), []);
 
+  const { wide, frame } = useFrame();
+  const showRail = wide && !showIngredients;
+  const replaceStep = !wide && showIngredients;
   const step = displayStep(recipe, run, index);
   const total = recipe.steps.length;
   const last = index === total - 1;
@@ -87,15 +90,17 @@ export function CookSteps({
     }
   };
 
+  const listLabel = wide ? (showRail ? 'Hide ingredients' : 'Show ingredients') : showIngredients ? 'Show the step' : 'Show ingredients';
+
   return (
     <SafeAreaView edges={['top']} style={styles.fill}>
-      <View style={[styles.column, pageColumn]}>
+      <View style={[styles.column, frame]}>
       <View style={styles.top}>
         <IconButton icon="x" label="Close cook mode" onPress={onClose} />
         <T variant="byline" color="ink3" numberOfLines={1} style={styles.topTitle}>
           {recipe.title}
         </T>
-        <IconButton icon="list" label={showIngredients ? 'Show the step' : 'Show ingredients'} onPress={() => setShowIngredients((v) => !v)} />
+        <IconButton icon="list" label={listLabel} onPress={() => setShowIngredients((v) => !v)} />
       </View>
       <View style={styles.ticks} accessibilityLabel={`Step ${index + 1} of ${total}`}>
         {recipe.steps.map((_, i) => (
@@ -117,8 +122,9 @@ export function CookSteps({
         </View>
       ) : null}
 
+      <View style={[styles.stage, wide && styles.stageWide]}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.body}>
-        {showIngredients ? (
+        {replaceStep ? (
           <IngredientsPanel recipe={recipe} />
         ) : (
           <>
@@ -157,6 +163,12 @@ export function CookSteps({
           </>
         )}
       </ScrollView>
+      {showRail ? (
+        <ScrollView style={styles.rail} contentContainerStyle={styles.railBody}>
+          <IngredientsPanel recipe={recipe} />
+        </ScrollView>
+      ) : null}
+      </View>
 
       <View style={[styles.foot, { paddingBottom: Math.max(insets.bottom, space.s4) + space.s3 }]}>
         <Pressable
@@ -267,7 +279,11 @@ function IngredientsPanel({ recipe }: { recipe: Recipe }) {
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: color.sheet },
   column: { flex: 1, minHeight: 0 },
+  stage: { flex: 1, minHeight: 0 },
+  stageWide: { flexDirection: 'row' },
   scroll: { flex: 1, minHeight: 0 },
+  rail: { flex: 0.85, minWidth: 0, borderLeftWidth: 1, borderLeftColor: color.rule },
+  railBody: { paddingHorizontal: space.gutter, paddingTop: space.s6, paddingBottom: space.s10 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.s3, paddingTop: space.s1, minHeight: 56 },
   topTitle: { flex: 1, textAlign: 'center', marginHorizontal: space.s2 },
   ticks: { flexDirection: 'row', gap: space.s1, paddingTop: space.s3, paddingHorizontal: space.gutter },
@@ -284,9 +300,9 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: space.gutter, paddingTop: space.s6, paddingBottom: space.s10 },
   stepNum: { flexDirection: 'row', alignItems: 'baseline', gap: space.s3 },
   of: { fontFamily: font.bodySemi, fontSize: 15, color: color.ink3 },
-  instruction: { marginTop: space.s3 },
+  instruction: { marginTop: space.s3, maxWidth: 680 },
   mark: { color: color.tomatoDeep, textDecorationLine: 'underline', textDecorationColor: color.tomatoWash },
-  why: { marginTop: space.s4, paddingLeft: space.s4, borderLeftWidth: 2, borderLeftColor: color.butter },
+  why: { marginTop: space.s4, paddingLeft: space.s4, borderLeftWidth: 2, borderLeftColor: color.butter, maxWidth: 680 },
   whyText: { fontSize: 16, lineHeight: 23, color: color.ink2 },
   whyLead: { fontSize: 16, lineHeight: 23, fontFamily: font.bodyBold, color: color.ink },
   safety: { marginTop: space.s4, flexDirection: 'row', gap: space.s2, alignItems: 'flex-start', borderWidth: 1.5, borderColor: color.safety, backgroundColor: color.safetyWash, borderRadius: radius.sm, paddingVertical: space.s3, paddingHorizontal: space.s3 },

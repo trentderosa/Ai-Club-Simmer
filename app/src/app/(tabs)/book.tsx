@@ -5,14 +5,14 @@
  * list with a small tag. Tapping an entry opens its read-only detail screen.
  */
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { Children, isValidElement, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { PlanSlot, RecipeBookEntry } from '../../api';
 import { DishPhotoFill } from '../../components/dish-photo';
 import { Icon } from '../../components/icon';
-import { gutter, pageColumn } from '../../components/layout';
+import { gutter, useFrame } from '../../components/layout';
 import { EmptyState, ErrorState, LoadingState } from '../../components/states';
 import { T } from '../../components/text';
 import {
@@ -60,6 +60,7 @@ export default function RecipeBook() {
   );
 
   const onError = useErrorAction(reload);
+  const { frame } = useFrame();
   const open = (entry: RecipeBookEntry) => {
     const route = bookEntryRoute(entry);
     if (route) router.push({ pathname: '/book-entry/[kind]/[id]', params: route });
@@ -79,7 +80,7 @@ export default function RecipeBook() {
     <SafeAreaView edges={['top']} style={styles.fill}>
       <ScrollView
         style={styles.fill}
-        contentContainerStyle={[pageColumn, styles.scroll]}
+        contentContainerStyle={[frame, styles.scroll]}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={data.status === 'loading' && data.data !== null} onRefresh={reload} tintColor={color.tomato} />}
       >
@@ -150,6 +151,7 @@ function BookBody({
   onOpen: (entry: RecipeBookEntry) => void;
   onClear: () => void;
 }) {
+  const { wide } = useFrame();
   const { photos } = useDishPhotos(visible.map((entry) => entry.dish_name));
   if (book.length === 0) {
     return <EmptyState title="Your book is empty" body={EMPTY_BOOK_COPY} />;
@@ -161,11 +163,13 @@ function BookBody({
   const [feature, ...rows] = visible;
   return (
     <>
-      <FeaturedEntry entry={feature} photo={photos[normalizeDishName(feature.dish_name)] ?? null} technique={techniqueFor(feature, techniqueBySlot)} onOpen={() => onOpen(feature)} />
+      <FeaturedEntry wide={wide} entry={feature} photo={photos[normalizeDishName(feature.dish_name)] ?? null} technique={techniqueFor(feature, techniqueBySlot)} onOpen={() => onOpen(feature)} />
       {rows.length > 0 ? <View style={[gutter, styles.listRule]} /> : null}
-      {rows.map((entry) => (
-        <BookRow key={bookEntryKey(entry)} entry={entry} photo={photos[normalizeDishName(entry.dish_name)] ?? null} technique={techniqueFor(entry, techniqueBySlot)} onOpen={() => onOpen(entry)} />
-      ))}
+      <EntryGrid wide={wide}>
+        {rows.map((entry) => (
+          <BookRow key={bookEntryKey(entry)} flush={wide} entry={entry} photo={photos[normalizeDishName(entry.dish_name)] ?? null} technique={techniqueFor(entry, techniqueBySlot)} onOpen={() => onOpen(entry)} />
+        ))}
+      </EntryGrid>
       {!querying && upcoming.length > 0 ? (
         <>
           <View style={[gutter, styles.upcomingHead]}>
@@ -173,32 +177,56 @@ function BookBody({
               Still to come
             </T>
           </View>
-          {upcoming.map((slot) => (
-            <View key={slot.slot_id} style={styles.future} accessibilityLabel={`Still to come: recipe ${slot.slot_order}, ${slot.dish_name}${slot.is_final ? ', mastery challenge' : ''}`}>
-              <T style={styles.futureNum}>{slot.slot_order}</T>
-              <T style={styles.futureName}>{slot.dish_name}</T>
-              {slot.is_final ? <T variant="caption">Mastery</T> : null}
-            </View>
-          ))}
+          <EntryGrid wide={wide}>
+            {upcoming.map((slot) => (
+              <View key={slot.slot_id} style={[styles.future, wide && styles.futureFlush]} accessibilityLabel={`Still to come: recipe ${slot.slot_order}, ${slot.dish_name}${slot.is_final ? ', mastery challenge' : ''}`}>
+                <T style={styles.futureNum}>{slot.slot_order}</T>
+                <T style={styles.futureName}>{slot.dish_name}</T>
+                {slot.is_final ? <T variant="caption">Mastery</T> : null}
+              </View>
+            ))}
+          </EntryGrid>
         </>
       ) : null}
     </>
   );
 }
 
-function FeaturedEntry({ entry, photo, technique, onOpen }: { entry: RecipeBookEntry; photo: Parameters<typeof DishPhotoFill>[0]['photo']; technique?: string; onOpen: () => void }) {
+/** Phone: one column. Wide: two cells per row so the list uses the frame. */
+function EntryGrid({ wide, children }: { wide: boolean; children: ReactNode }) {
+  if (!wide) return <>{children}</>;
+  const items = Children.toArray(children);
+  const pairs: ReactNode[][] = [];
+  for (let i = 0; i < items.length; i += 2) pairs.push(items.slice(i, i + 2));
+  return (
+    <>
+      {pairs.map((pair) => (
+        <View key={pair.map(nodeKey).join('|')} style={styles.pair}>
+          <View style={styles.pairCell}>{pair[0]}</View>
+          <View style={styles.pairCell}>{pair[1] ?? null}</View>
+        </View>
+      ))}
+    </>
+  );
+}
+
+function nodeKey(node: ReactNode): string {
+  return isValidElement(node) && node.key != null ? String(node.key) : 'cell';
+}
+
+function FeaturedEntry({ wide, entry, photo, technique, onOpen }: { wide?: boolean; entry: RecipeBookEntry; photo: Parameters<typeof DishPhotoFill>[0]['photo']; technique?: string; onOpen: () => void }) {
   const added = formatAddedOn(entry.added_at);
   return (
     <Pressable
       onPress={onOpen}
       accessibilityRole="button"
       accessibilityLabel={`${entry.recipe_title}. ${formatBookLabel(entry.label, entry.times_cooked)}. Repeat for 50% XP.`}
-      style={({ pressed }) => [styles.feature, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [styles.feature, wide && styles.featureWide, pressed && { opacity: 0.85 }]}
     >
-      <View style={styles.featurePhoto}>
+      <View style={[styles.featurePhoto, wide ? styles.featurePhotoWide : styles.featurePhotoPhone]}>
         <DishPhotoFill photo={photo} />
       </View>
-      <View style={styles.featureBody}>
+      <View style={[styles.featureBody, wide && styles.featureBodyWide]}>
         <View style={styles.featureMeta}>
           <BookLabel entry={entry} />
           {added ? <T variant="caption">{added}</T> : null}
@@ -214,7 +242,7 @@ function FeaturedEntry({ entry, photo, technique, onOpen }: { entry: RecipeBookE
   );
 }
 
-function BookRow({ entry, photo, technique, onOpen }: { entry: RecipeBookEntry; photo: Parameters<typeof DishPhotoFill>[0]['photo']; technique?: string; onOpen: () => void }) {
+function BookRow({ flush, entry, photo, technique, onOpen }: { flush?: boolean; entry: RecipeBookEntry; photo: Parameters<typeof DishPhotoFill>[0]['photo']; technique?: string; onOpen: () => void }) {
   // The 72px thumb can't hold a credit. CC BY photos still need the line where the image is shown, so it sits under the byline. If that image fails, the thumb and this line both switch to the cutting-board credit.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const url = photo?.url ?? null;
@@ -225,7 +253,7 @@ function BookRow({ entry, photo, technique, onOpen }: { entry: RecipeBookEntry; 
       onPress={onOpen}
       accessibilityRole="button"
       accessibilityLabel={`${entry.recipe_title}. ${formatBookLabel(entry.label, entry.times_cooked)}. Repeat for 50% XP. ${credit}.`}
-      style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [styles.row, flush && styles.rowFlush, pressed && { opacity: 0.85 }]}
     >
       <View style={styles.rowText}>
         <BookLabel entry={entry} />
@@ -298,13 +326,20 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     overflow: 'hidden',
   },
-  featurePhoto: { height: 200, backgroundColor: color.paperDeep },
+  featureWide: { flexDirection: 'row', alignItems: 'stretch' },
+  featurePhoto: { backgroundColor: color.paperDeep },
+  featurePhotoPhone: { height: 200 },
+  featurePhotoWide: { width: '46%', minHeight: 240, alignSelf: 'stretch' },
   featureBody: { paddingHorizontal: space.s4, paddingTop: space.s3, paddingBottom: space.s4 },
+  featureBodyWide: { flex: 1, justifyContent: 'center' },
+  pair: { flexDirection: 'row', alignItems: 'stretch', marginHorizontal: space.gutter, gap: space.s4 },
+  pairCell: { flex: 1, minWidth: 0 },
   featureMeta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.s2 },
   featureTitle: { marginTop: space.s2 },
   featureByline: { marginTop: space.s2 },
   listRule: { height: 1, backgroundColor: color.ink, marginTop: space.s5, marginHorizontal: space.gutter },
   row: { marginHorizontal: space.gutter, flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingVertical: space.s3, minHeight: 96, borderBottomWidth: 1, borderBottomColor: color.rule },
+  rowFlush: { marginHorizontal: 0, paddingHorizontal: space.s1 },
   rowText: { flex: 1 },
   rowTitle: { marginTop: space.s1 },
   rowByline: { marginTop: space.s1 },
@@ -314,6 +349,7 @@ const styles = StyleSheet.create({
   tag: { marginLeft: space.s1, paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.sm, borderWidth: 1, borderColor: color.rule },
   upcomingHead: { marginTop: space.s8, paddingBottom: space.s2, borderBottomWidth: 1, borderBottomColor: color.ink },
   future: { marginHorizontal: space.gutter, flexDirection: 'row', alignItems: 'center', gap: space.s2, minHeight: 48, paddingVertical: space.s3, borderBottomWidth: 1, borderBottomColor: color.rule },
+  futureFlush: { marginHorizontal: 0, paddingHorizontal: space.s1 },
   futureNum: { width: 28, fontFamily: font.display, fontSize: 16, lineHeight: 22, color: color.ink3, fontVariant: ['tabular-nums'] },
   futureName: { flex: 1, fontFamily: font.body, fontSize: 16, lineHeight: 22, color: color.ink3 },
 });

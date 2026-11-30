@@ -8,7 +8,7 @@ import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
 import { Button } from '../components/button';
 import { Field } from '../components/choice';
-import { gutter, Rule, Screen } from '../components/layout';
+import { FrameFooter, gutter, Rule, Screen, Split, useFrame } from '../components/layout';
 import { T } from '../components/text';
 import { errorCopy } from '../domain/error-messages';
 import { isPasswordResetEmail, PASSWORD_RESET_PRACTICE_COPY, PASSWORD_RESET_SENT_COPY } from '../domain/password-reset';
@@ -23,6 +23,7 @@ export default function ForgotPassword() {
   const [sent, setSent] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
+  const { wide } = useFrame();
   const emailOk = isPasswordResetEmail(email);
 
   async function submit() {
@@ -42,20 +43,23 @@ export default function ForgotPassword() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen
         footer={
-          sent ? (
-            <Button label="Back to sign in" kind="ink" onPress={() => router.replace('/sign-in' as Href)} style={{ flex: 1 }} />
-          ) : (
-            <Button
-              label={backend.label === 'mock' ? 'Continue' : 'Send reset link'}
-              kind="ink"
-              onPress={() => void submit()}
-              disabled={!emailOk}
-              loading={busy}
-              style={{ flex: 1 }}
-            />
-          )
+          <FrameFooter>
+            {sent ? (
+              <Button label="Back to sign in" kind="ink" onPress={() => router.replace('/sign-in' as Href)} style={wide ? undefined : { flex: 1 }} />
+            ) : (
+              <Button
+                label={backend.label === 'mock' ? 'Continue' : 'Send reset link'}
+                kind="ink"
+                onPress={() => void submit()}
+                disabled={!emailOk}
+                loading={busy}
+                style={wide ? undefined : { flex: 1 }}
+              />
+            )}
+          </FrameFooter>
         }
       >
+        <Split>
         <View style={[gutter, styles.head]}>
           <T variant="overline">Simmer · Weeknight basics</T>
           <T variant="display" style={styles.title} accessibilityRole="header">
@@ -65,14 +69,15 @@ export default function ForgotPassword() {
             </T>
             ?
           </T>
-          <T variant="small" style={{ marginTop: 12 }}>
+          <T variant="small" style={styles.lede}>
             {backend.label === 'mock'
               ? 'Enter an email to see the confirmation. Practice mode does not send email.'
               : 'Enter the email on your account. We’ll send a link to choose a new one.'}
           </T>
         </View>
 
-        <Rule strong style={styles.rule} />
+        <View style={wide ? styles.formCol : undefined}>
+        {wide ? null : <Rule strong style={styles.rule} />}
 
         <View style={gutter}>
           {sent ? (
@@ -108,6 +113,8 @@ export default function ForgotPassword() {
             </>
           )}
         </View>
+        </View>
+        </Split>
       </Screen>
     </KeyboardAvoidingView>
   );
@@ -117,6 +124,8 @@ const styles = StyleSheet.create({
   head: { paddingTop: space.s10 },
   title: { marginTop: 10 },
   ital: { fontFamily: font.displayItalic },
+  lede: { marginTop: 12, maxWidth: 460 },
+  formCol: { paddingTop: space.s10 },
   rule: { marginHorizontal: space.gutter, marginTop: 28, marginBottom: 22 },
   message: { marginTop: 14 },
   mock: { marginTop: 8, textAlign: 'center' },

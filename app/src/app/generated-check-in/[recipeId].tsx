@@ -10,7 +10,7 @@ import type { CookAnythingResponse, PlanSummary, Rating } from '../../api';
 import { isApiError } from '../../api';
 import { Button, IconButton } from '../../components/button';
 import { Field, Segmented, type SegmentOption } from '../../components/choice';
-import { gutter, Screen, TopBar } from '../../components/layout';
+import { FrameFooter, gutter, Screen, Split, TopBar, useFrame } from '../../components/layout';
 import { ErrorState, LoadingState } from '../../components/states';
 import { T } from '../../components/text';
 import { newIdempotencyKey, SLOW_CHECK_IN_HINT, SLOW_CHECK_IN_HINT_MS } from '../../domain/check-in-retry';
@@ -65,6 +65,7 @@ function GeneratedCheckInForm({
   onBack: () => void;
   onDone: () => void;
 }) {
+  const { wide } = useFrame();
   const { backend, requireSession, signOut } = useSession();
   const cache = useFlowCache();
   const [rating, setRating] = useState<Rating | null>(null);
@@ -122,8 +123,9 @@ function GeneratedCheckInForm({
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen footer={<Button label="Save check-in" onPress={() => void submit()} disabled={!rating} loading={saving} style={{ flex: 1 }} />}>
+      <Screen footer={<FrameFooter><Button label="Save check-in" onPress={() => void submit()} disabled={!rating} loading={saving} style={wide ? undefined : { flex: 1 }} /></FrameFooter>}>
         <TopBar left={<IconButton icon="back" label="Back to cook mode" onPress={onBack} />} title="Check-in" />
+        <Split>
         <View style={[gutter, styles.form]}>
           <T variant="h1" accessibilityRole="header">
             How did the {recipe.recipe.title.toLowerCase()} go?
@@ -131,6 +133,8 @@ function GeneratedCheckInForm({
           <T variant="small" style={styles.lede}>
             Thirty seconds. Your coach uses this the next time you cook this dish.
           </T>
+        </View>
+        <View style={[gutter, styles.form]}>
           <Segmented options={RATINGS} value={rating} onChange={setRating} />
           <Field label="What went well?" hint="Optional" value={wentWell} onChangeText={setWentWell} multiline maxLength={MAX} placeholder="The noodles didn’t clump" />
           <Counter text={wentWell} />
@@ -149,6 +153,7 @@ function GeneratedCheckInForm({
             </View>
           ) : null}
         </View>
+        </Split>
       </Screen>
     </KeyboardAvoidingView>
   );

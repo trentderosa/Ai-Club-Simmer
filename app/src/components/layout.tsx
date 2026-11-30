@@ -1,25 +1,68 @@
 /**
  * Page scaffolding: safe-area screen, top bar, sticky footer, rules and
  * section heads. Hierarchy comes from rules and type, not cards or shadows.
+ *
+ * A phone-width window stays one full-bleed column. From WIDE_MIN up, the
+ * page is a centered frame and screens set existing pieces side by side, so
+ * a desktop browser is not a phone column in an empty window.
  */
-import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Children, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { color, space } from '../theme/tokens';
 import { T } from './text';
 
-/**
- * Reading column for the cook loop. Phone widths use the full screen; wider
- * windows center this column so type, cards, and the tab bar stay aligned.
- */
-export const PAGE_MAX = 520;
+/** Wide compositions start here. Narrower windows keep the phone column. */
+export const WIDE_MIN = 840;
+/** Desktop frame. Phone windows ignore it and use the full width. */
+export const FRAME_MAX = 1120;
 
-export const pageColumn = {
-  width: '100%' as const,
-  maxWidth: PAGE_MAX,
-  alignSelf: 'center' as const,
-};
+export function useFrame(): { wide: boolean; frame: ViewStyle } {
+  const { width } = useWindowDimensions();
+  const wide = width >= WIDE_MIN;
+  return {
+    wide,
+    frame: wide
+      ? { width: '100%', maxWidth: FRAME_MAX, alignSelf: 'center' }
+      : { width: '100%', alignSelf: 'center' },
+  };
+}
+
+const splitCol: ViewStyle = { flex: 1, minWidth: 0 };
+
+/**
+ * Phone: stack children in order. Wide: equal columns, so a headline and a
+ * form (or a list and a card) share the frame without stretching either one.
+ */
+export function Split({ children, gap = space.s8 }: { children: ReactNode; gap?: number }) {
+  const { wide } = useFrame();
+  const items = Children.toArray(children);
+  if (!wide || items.length < 2) return <>{children}</>;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap }}>
+      {Children.map(items, (child) => (
+        <View style={splitCol}>{child}</View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Sticky-footer action. On a phone it is the whole bar. On a wide window it
+ * sits in the right half so it lines up with a split form instead of spanning
+ * the frame as one long slab.
+ */
+export function FrameFooter({ children }: { children: ReactNode }) {
+  const { wide } = useFrame();
+  if (!wide) return <>{children}</>;
+  return (
+    <>
+      <View style={splitCol} />
+      <View style={splitCol}>{children}</View>
+    </>
+  );
+}
 
 export function Screen({
   children,
@@ -38,18 +81,19 @@ export function Screen({
   contentStyle?: StyleProp<ViewStyle>;
 }) {
   const insets = useSafeAreaInsets();
+  const { frame } = useFrame();
   return (
     <SafeAreaView edges={edges} style={[styles.fill, { backgroundColor: background }]}>
       {scroll ? (
-        <ScrollView style={styles.fill} contentContainerStyle={[styles.content, pageColumn, contentStyle]} keyboardShouldPersistTaps="handled">
+        <ScrollView style={styles.fill} contentContainerStyle={[styles.content, frame, contentStyle]} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.fill, pageColumn, contentStyle]}>{children}</View>
+        <View style={[styles.fill, frame, contentStyle]}>{children}</View>
       )}
       {footer ? (
         <View style={[styles.footerBar, { backgroundColor: background, paddingBottom: Math.max(insets.bottom, space.s3) + space.s3 }]}>
-          <View style={[styles.footer, pageColumn]}>{footer}</View>
+          <View style={[styles.footer, frame]}>{footer}</View>
         </View>
       ) : null}
     </SafeAreaView>
